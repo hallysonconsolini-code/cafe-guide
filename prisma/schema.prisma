@@ -1,0 +1,141 @@
+// ============================================================================
+// Cafe Guide - Prisma Schema
+// ============================================================================
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum Plan {
+  FREE
+  TRIAL
+  PRO
+}
+
+// ============================================================================
+// Auth.js Models
+// ============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+
+  // Stripe
+  stripeCustomerId       String?   @unique
+  stripePriceId          String?
+  stripeSubscriptionId   String?   @unique
+  stripeCurrentPeriodEnd DateTime?
+
+  // Plan
+  trialEndsAt DateTime?
+  plan        Plan      @default(FREE)
+
+  // Auth.js relations
+  accounts Account[]
+  sessions Session[]
+
+  // App relations
+  recipes       Recipe[]
+  brewHistories BrewHistory[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ============================================================================
+// App Models
+// ============================================================================
+
+model Recipe {
+  id           String  @id @default(cuid())
+  userId       String
+  methodType   String
+  name         String
+  coffeeAmount Float
+  waterAmount  Float
+  grindSize    String
+  temperature  Float
+  totalTime    Int
+  steps        Json
+  isFavorite   Boolean @default(false)
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brewHistories BrewHistory[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BrewHistory {
+  id       String   @id @default(cuid())
+  userId   String
+  recipeId String
+  brewedAt DateTime @default(now())
+  rating   Int?
+  notes    String?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+}
+
+model Method {
+  id                 String  @id @default(cuid())
+  name               String  @unique
+  slug               String  @unique
+  defaultRatio       Float
+  defaultGrindSize   String
+  defaultTemperature Float
+  steps              Json
+  iconUrl            String?
+  description        String
+
+  createdAt DateTime @default(now())
+}
